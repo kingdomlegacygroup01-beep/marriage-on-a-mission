@@ -2,8 +2,9 @@
 
 const https = require('https');
 const { confirmationEmail } = require('./emails');
+const CONFIG = require('./config');
 
-const RESERVATION_URL = 'https://be.synxis.com/?adult=1&arrive=2026-10-09&chain=6255&child=0&currency=USD&depart=2026-10-11&group=091126NWFL&hotel=37398&level=hotel&locale=en-US&productcurrency=USD&rooms=1';
+const RESERVATION_URL = CONFIG.hotel.reservationUrl;
 const FROM_EMAIL      = 'info.nwfle@gmail.com';
 
 const couples = [
@@ -43,7 +44,7 @@ async function main() {
     try {
       await sendEmail({
         to: c.email,
-        subject: `You're Registered — Marriage on a Mission, October 9–10, 2026`,
+        subject: `You're Registered — Marriage on a Mission, ${CONFIG.datesLong}`,
         html: confirmationEmail({ fname: c.fname, sfname: c.sfname, lname: c.lname, slname: c.slname, lodging: c.lodging, reservationUrl: RESERVATION_URL }),
       });
       console.log(`✓  ${c.fname} & ${c.sfname} ${c.lname} <${c.email}>`);

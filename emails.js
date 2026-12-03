@@ -23,6 +23,8 @@ const SOCIAL_URL = 'https://www.instagram.com/marriageonamission/';   // update 
  * @param {string}  params.reservationUrl Hotel block reservation URL
  * @returns {string} Full HTML string ready to pass to sendEmail()
  */
+const CONFIG = require('./config');
+
 function confirmationEmail({ fname, sfname, lname, slname, lodging, reservationUrl }) {
   const coupleNames  = sfname ? `${fname} &amp; ${sfname}` : fname;
   const wantsLodging = lodging && lodging.toLowerCase().includes('yes');
@@ -41,10 +43,13 @@ function confirmationEmail({ fname, sfname, lname, slname, lodging, reservationU
                     </p>
                     <p style="margin:0 0 12px; font-family:Arial,sans-serif; font-size:14px; color:#DDDDDD; line-height:1.6;">
                       You indicated interest in hotel accommodations. Our room block deadline is
-                      <strong style="color:#FFFFFF;">September 1, 2026</strong> — reserve early to secure your rate.
+                      <strong style="color:#FFFFFF;">${CONFIG.hotel.bookBy}</strong> — reserve early to secure your rate.
+                    </p>
+                    <p style="margin:0 0 12px; font-family:Arial,sans-serif; font-size:14px; color:#DDDDDD; line-height:1.6;">
+                      The room block is for <strong style="color:#FFFFFF;">Friday night (January 29) only</strong>. <strong style="color:#FFFFFF;">To stay more than Friday night, you must contact Gina Vilt directly</strong> (Group Housing Coordinator): 850-337-9194 or gvilt@theislandfl.com, Mon&ndash;Fri 8:30 AM&ndash;5:00 PM CT. Having trouble? Call Shawn at 850-699-0967.
                     </p>
                     <p style="margin:0 0 14px; font-family:Arial,sans-serif; font-size:13px; color:#AAAAAA;">
-                      Block Code: <strong style="color:#C8A84B;">091126NWFL</strong>
+                      Block Code: <strong style="color:#C8A84B;">${CONFIG.hotel.blockCode}</strong>
                     </p>
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
@@ -91,7 +96,7 @@ function confirmationEmail({ fname, sfname, lname, slname, lodging, reservationU
 
   <!-- PREHEADER -->
   <div style="display:none; max-height:0; overflow:hidden; font-size:1px; color:#0D0D0D;">
-    You're registered for Marriage on a Mission &mdash; October 9&ndash;10, 2026. We can't wait to see you there! &nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+    You're registered for Marriage on a Mission &mdash; ${CONFIG.datesHtml}. We can't wait to see you there! &nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
@@ -154,7 +159,7 @@ function confirmationEmail({ fname, sfname, lname, slname, lodging, reservationU
                 Hi <strong>${coupleNames}</strong>,
               </p>
               <p style="margin:0 0 16px; font-family:Arial,sans-serif; font-size:16px; color:#FFFFFF; line-height:1.7;">
-                Your registration for <strong style="color:#FFFFFF;">Marriage on a Mission &mdash; October 9&ndash;10, 2026</strong>
+                Your registration for <strong style="color:#FFFFFF;">Marriage on a Mission &mdash; ${CONFIG.datesHtml}</strong>
                 has been received. We are so glad you said yes to this weekend.
               </p>
               <p style="margin:0; font-family:Arial,sans-serif; font-size:16px; color:#FFFFFF; line-height:1.7;">
@@ -184,7 +189,7 @@ function confirmationEmail({ fname, sfname, lname, slname, lodging, reservationU
                         <td style="padding-bottom:14px; border-bottom:1px solid #2a2a2a;">
                           <p style="margin:0 0 3px; font-family:Arial,sans-serif; font-size:13px;
                                      font-weight:bold; color:#96C11F; letter-spacing:1px; text-transform:uppercase;">
-                            Friday, October 9
+                            ${CONFIG.fridayLabel}
                           </p>
                           <p style="margin:0; font-family:Arial,sans-serif; font-size:15px; color:#FFFFFF; font-weight:bold;">
                             6:00 PM &mdash; Dinner &amp; Opening Session
@@ -198,7 +203,7 @@ function confirmationEmail({ fname, sfname, lname, slname, lodging, reservationU
                         <td style="padding-top:14px; padding-bottom:14px; border-bottom:1px solid #2a2a2a;">
                           <p style="margin:0 0 3px; font-family:Arial,sans-serif; font-size:13px;
                                      font-weight:bold; color:#96C11F; letter-spacing:1px; text-transform:uppercase;">
-                            Saturday, October 10
+                            ${CONFIG.saturdayLabel}
                           </p>
                           <p style="margin:0; font-family:Arial,sans-serif; font-size:15px; color:#FFFFFF; font-weight:bold;">
                             8:00 AM &mdash; Full Day + Closing Dinner

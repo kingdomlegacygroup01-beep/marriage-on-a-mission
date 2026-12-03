@@ -2,6 +2,11 @@ require('dotenv').config();
 const express = require('express');
 const path    = require('path');
 const https   = require('https');
+const fs      = require('fs');
+const crypto  = require('crypto');
+
+// ── Conference settings (dates, hotel, couple limit) ─────────────────────────
+const CONFIG = require('./config');
 
 // ── Branded email templates ──────────────────────────────────────────────────
 const { confirmationEmail } = require('./emails');
@@ -14,7 +19,53 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const NOTIFY_EMAIL    = 'info.nwfle@gmail.com';
-const RESERVATION_URL = 'https://be.synxis.com/?adult=1&arrive=2026-10-09&chain=6255&child=0&currency=USD&depart=2026-10-11&group=091126NWFL&hotel=37398&level=hotel&locale=en-US&productcurrency=USD&rooms=1';
+const RESERVATION_URL = CONFIG.hotel.reservationUrl;
+
+// ── Registration list (keeps the couple count for the 20-couple limit) ──────
+// Stored as a small JSON file. On Railway, attach a Volume mounted at /data and
+// set DATA_DIR=/data so the list survives redeploys.
+const DATA_DIR  = process.env.DATA_DIR || path.join(__dirname, 'data');
+const REG_FILE  = path.join(DATA_DIR, 'registrations-2027.json');
+const ADMIN_KEY = process.env.ADMIN_KEY || 'mission2027';
+
+function loadRegs() {
+  try { return JSON.parse(fs.readFileSync(REG_FILE, 'utf8')); } catch { return []; }
+}
+function saveRegs(list) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(REG_FILE, JSON.stringify(list, null, 2));
+}
+function registrationStatus() {
+  const count    = loadRegs().length;
+  const pastDate = Date.now() >= new Date(CONFIG.registrationClosesAt).getTime();
+  const full     = count >= CONFIG.capacity;
+  return {
+    open: !pastDate && !full,
+    reason: full ? 'full' : (pastDate ? 'deadline' : null),
+    count,
+    capacity: CONFIG.capacity,
+    remaining: Math.max(0, CONFIG.capacity - count),
+    deadline: CONFIG.registrationDeadlineLabel,
+    hotel: CONFIG.hotel,
+  };
+}
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ── GET /api/status — website uses this to show spots left / open or closed ─
+app.get('/api/status', (req, res) => res.json(registrationStatus()));
+
+// ── GET /registrations?key=... — simple admin list of registered couples ────
+app.get('/registrations', (req, res) => {
+  if (req.query.key !== ADMIN_KEY) return res.status(403).send('Forbidden');
+  const regs = loadRegs();
+  const rows = regs.map((r, i) => `<tr><td>${i+1}</td><td>${esc(r.fname)} ${esc(r.lname)} &amp; ${esc(r.sfname)} ${esc(r.slname)}</td><td>${esc(r.email)}</td><td>${esc(r.phone)}</td><td>${esc(r.heard)}</td><td>${esc(r.lodging)}</td><td>${esc(new Date(r.at).toLocaleString('en-US',{timeZone:'America/Chicago'}))}</td></tr>`).join('');
+  res.send(`<!doctype html><meta charset="utf-8"><title>MOAM 2027 Registrations</title>
+  <body style="font-family:Arial,sans-serif;background:#111;color:#eee;padding:24px">
+  <h2 style="color:#9acd32">Marriage on a Mission — ${CONFIG.datesHtml}</h2>
+  <p>${regs.length} of ${CONFIG.capacity} couples registered</p>
+  <table cellpadding="8" style="border-collapse:collapse;font-size:14px" border="1">
+  <tr style="background:#1e3a0e"><th>#</th><th>Couple</th><th>Email</th><th>Phone</th><th>Heard Via</th><th>Lodging</th><th>Registered</th></tr>${rows}</table></body>`);
+});
 
 function sendEmail({ to, subject, html }) {
   return new Promise((resolve, reject) => {
@@ -52,22 +103,37 @@ function sendEmail({ to, subject, html }) {
 }
 
 app.post('/api/register', async (req, res) => {
-  // REGISTRATION CLOSED — reject all attempts immediately
-  return res.status(403).json({ success: false, error: "Registration is closed. The conference is at full capacity." });
   const { fname, lname, sfname, slname, email, phone, heard, lodging } = req.body;
   if (!fname || !lname || !email)
     return res.status(400).json({ success: false, error: 'Missing required fields.' });
+
+  // Same email registering again (e.g. a double-click) doesn't use a second spot
+  const regs = loadRegs();
+  const already = regs.some(r => r.email.toLowerCase() === String(email).trim().toLowerCase());
+  if (!already) {
+    const status = registrationStatus();
+    if (!status.open) {
+      const msg = status.reason === 'full'
+        ? `We're sorry — all ${CONFIG.capacity} spots are filled. Email info.nwfle@gmail.com to join the waitlist.`
+        : `Registration closed on ${CONFIG.registrationDeadlineLabel}. Email info.nwfle@gmail.com with any questions.`;
+      return res.status(403).json({ success: false, closed: true, error: msg });
+    }
+    regs.push({ id: crypto.randomUUID(), fname, lname, sfname, slname, email: String(email).trim(), phone, heard, lodging, at: new Date().toISOString() });
+    try { saveRegs(regs); } catch (e) { console.error('Could not save registration:', e.message); }
+  }
+  const coupleNumber = regs.findIndex(r => r.email.toLowerCase() === String(email).trim().toLowerCase()) + 1;
 
   try {
     // 1) Notify ministry team
     await sendEmail({
       to: NOTIFY_EMAIL,
-      subject: `New Registration — ${fname} ${lname} & ${sfname||''} ${slname||''}`.trim(),
+      subject: `New Registration (${coupleNumber}/${CONFIG.capacity}) — ${fname} ${lname} & ${sfname||''} ${slname||''}`.trim(),
       html: `<div style="font-family:Arial,sans-serif;max-width:600px;background:#0e0e0e;color:#e4e4e4;padding:32px;border-radius:8px;border:1px solid #2a2a2a">
         <div style="text-align:center;margin-bottom:24px">
           <p style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#9acd32;margin-bottom:8px">New Registration</p>
           <h1 style="color:#9acd32;font-size:22px;margin:0">Marriage on a Mission</h1>
-          <p style="color:#cccccc;font-size:13px;margin-top:6px">October 9-10, 2026</p>
+          <p style="color:#cccccc;font-size:13px;margin-top:6px">${CONFIG.datesHtml}</p>
+          <p style="color:#d4a820;font-size:13px;margin-top:6px">Couple ${coupleNumber} of ${CONFIG.capacity}${already ? ' (repeat submission)' : ''}</p>
         </div>
         <table style="width:100%;border-collapse:collapse">
           <tr style="border-bottom:1px solid #252525"><td style="padding:10px 12px;font-size:11px;text-transform:uppercase;color:#9acd32;width:130px">Couple</td><td style="padding:10px 12px;color:#fff;font-weight:bold">${fname} ${lname} &amp; ${sfname||'—'} ${slname||''}</td></tr>
@@ -82,14 +148,15 @@ app.post('/api/register', async (req, res) => {
     // 2) Branded confirmation to registrant
     await sendEmail({
       to: email,
-      subject: `You're Registered — Marriage on a Mission, October 9-10, 2026`,
+      subject: `You're Registered — Marriage on a Mission, ${CONFIG.datesLong}`,
       html: confirmationEmail({ fname, sfname, lname, slname, lodging, reservationUrl: RESERVATION_URL }),
     });
 
     res.json({ success: true });
   } catch (err) {
+    // The spot is already saved (see /registrations), so don't make them retry
     console.error('Email error:', err.message);
-    res.status(500).json({ success: false, error: err.message });
+    res.json({ success: true, emailFailed: true });
   }
 });
 
