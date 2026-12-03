@@ -24,7 +24,7 @@ module.exports = {
     reservationUrl: 'https://bookings.theislandfl.com/offer/0127NWFLE',
     blockCode:      '0127NWFLE',
     rate:           '$199.00/night + tax',
-    bookBy:         'December 15, 2026',
+    bookBy:         'December 28, 2026',
     // Room block covers Friday night only; Saturday night is optional,
     // added by the guest directly with the hotel.
     blockNights:    'Friday night only (January 29, 2027)',
