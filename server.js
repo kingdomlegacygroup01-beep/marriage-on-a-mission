@@ -58,13 +58,22 @@ app.get('/api/status', (req, res) => res.json(registrationStatus()));
 app.get('/registrations', (req, res) => {
   if (req.query.key !== ADMIN_KEY) return res.status(403).send('Forbidden');
   const regs = loadRegs();
-  const rows = regs.map((r, i) => `<tr><td>${i+1}</td><td>${esc(r.fname)} ${esc(r.lname)} &amp; ${esc(r.sfname)} ${esc(r.slname)}</td><td>${esc(r.email)}</td><td>${esc(r.phone)}</td><td>${esc(r.heard)}</td><td>${esc(r.lodging)}</td><td>${esc(new Date(r.at).toLocaleString('en-US',{timeZone:'America/Chicago'}))}</td></tr>`).join('');
+  const rows = regs.map((r, i) => `<tr><td>${i+1}</td><td>${esc(r.fname)} ${esc(r.lname)} &amp; ${esc(r.sfname)} ${esc(r.slname)}</td><td>${esc(r.email)}</td><td>${esc(r.phone)}</td><td>${esc(r.heard)}</td><td>${esc(r.lodging)}</td><td>${esc(new Date(r.at).toLocaleString('en-US',{timeZone:'America/Chicago'}))}</td>
+    <td><form method="POST" action="/registrations/remove?key=${encodeURIComponent(ADMIN_KEY)}" onsubmit="return confirm('Remove ${esc(r.fname)} ${esc(r.lname)} from the list? This frees up their spot and cannot be undone.')"><input type="hidden" name="id" value="${esc(r.id)}"><button style="background:#cc1f23;color:#fff;border:0;border-radius:4px;padding:6px 10px;cursor:pointer">Remove</button></form></td></tr>`).join('');
   res.send(`<!doctype html><meta charset="utf-8"><title>MOAM 2027 Registrations</title>
   <body style="font-family:Arial,sans-serif;background:#111;color:#eee;padding:24px">
   <h2 style="color:#9acd32">Marriage on a Mission — ${CONFIG.datesHtml}</h2>
   <p>${regs.length} of ${CONFIG.capacity} couples registered</p>
   <table cellpadding="8" style="border-collapse:collapse;font-size:14px" border="1">
-  <tr style="background:#1e3a0e"><th>#</th><th>Couple</th><th>Email</th><th>Phone</th><th>Heard Via</th><th>Lodging</th><th>Registered</th></tr>${rows}</table></body>`);
+  <tr style="background:#1e3a0e"><th>#</th><th>Couple</th><th>Email</th><th>Phone</th><th>Heard Via</th><th>Lodging</th><th>Registered</th><th></th></tr>${rows}</table></body>`);
+});
+
+// ── POST /registrations/remove?key=... — delete one registration (e.g. a test) ─
+app.post('/registrations/remove', express.urlencoded({ extended: false }), (req, res) => {
+  if (req.query.key !== ADMIN_KEY) return res.status(403).send('Forbidden');
+  const regs = loadRegs().filter(r => r.id !== req.body.id);
+  saveRegs(regs);
+  res.redirect(`/registrations?key=${encodeURIComponent(ADMIN_KEY)}`);
 });
 
 function sendEmail({ to, subject, html }) {
