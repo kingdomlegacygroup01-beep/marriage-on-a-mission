@@ -464,7 +464,7 @@ footer{background:var(--panel);border-top:1px solid var(--lime-dim);padding:2.5r
         <div class="form-row">
           <label for="email">Email Address</label>
           <input type="email" id="email" name="email" placeholder="you@email.com" required>
-          <p class="form-note">Confirmation and event details will be sent here.</p>
+          <p class="form-note">We'll use this to contact you about the conference.</p>
         </div>
         <div class="form-row"><label for="phone">Phone Number</label><input type="tel" id="phone" name="phone" placeholder="(000) 000-0000"></div>
         <div class="form-row">
@@ -677,7 +677,7 @@ async function handleRegister(e) {
 
     if (data.success) {
       msg.className = 'form-msg success';
-      msg.textContent = '✦ Registration received! Check your email for confirmation. If you need lodging, scroll down to reserve your room.';
+      msg.textContent = '✦ You\'re registered! Your spot is saved. Next step: scroll down to reserve your hotel room by December 28, 2026.';
       msg.style.display = 'block';
       document.getElementById('regForm').reset();
       btn.textContent = 'Registration Sent ✓';
